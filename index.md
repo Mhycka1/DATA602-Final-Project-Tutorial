@@ -867,7 +867,7 @@ min       97500.00
 max      790000.00
 Name: latestPrice, dtype: object
 
-#### Statistical Test Two
+## Second Statistical Method
 
 For this test we will be doing Spearman rank correlation. Our null hypothesis is that there is no monotonic association between house age and listing price. Our alternative hypothesis is that there is no monotonic association between house age and listing price. We will be conducting this test with a significance level of 0.05
 
@@ -938,8 +938,227 @@ plt.show()
 n_hidden = (d["latestPrice"] > y_max).sum()
 print(f"{n_hidden:,} of {len(d):,} listings are above ${y_max:,} and not shown")
 ```
-![House Age vs Price](images/house_age_vs_price_stat_test2.png)
 
-![House Age vs Price](./images/house_age_vs_price_stat_test2.png)
+![House_Age_vs_Price](images/house_age_vs_price_stat_test2)
+189 of 15,171 listings are above $2,000,000 and not shown
 
+So here we see that the majority of listing prices fall below $2,000,000
+
+The heaviest concentration of homes is less than 80 years old and priced under $1,000,000. We can also observe the slight negative trend, where there are fewer higher-priced older homes compared to newer homes.
+
+```Python
+fig3, ax = plt.subplots(figsize=(8, 6))
+d["age_bin"] = pd.cut(d["age"], bins=[0, 5, 10, 15, 20, 30, 40, 60, 200])
+med = d.groupby("age_bin", observed=True)["latestPrice"].median()
+ax.bar(range(len(med)), med.values, color="seagreen")
+ax.set_xticks(range(len(med)))
+ax.set_xticklabels([str(i) for i in med.index], rotation=45)
+ax.set_xlabel("House age bin (years)")
+ax.set_ylabel("Median listing price (USD)")
+ax.set_title("Median Listing Price by House Age Group")
+plt.tight_layout()
+plt.show()
+```
+![House_Age_vs_Price](images/median_List_price_stat_test2)
+
+#### Conclusion
+
+In conclusion this hypothesis testing shows that there is a statisticaslly significant correlation between listing price and the age of a home in Austin, TX. The correlation is statistically significant but the relationship is not as there is only a very weak negative correlation shown by the spearman rank coefficient value of -0.044. The confidence interval shows that the rho value is always close to zero but just slightly below. As a result of having a p value of 0.0000000794 which is far below the alpha of 0.05 we reject the null hypothesis and conclude that there is a statistically significant correlation between house age and listing price in Austin, TX
+
+## Third Statistical Method
+
+We will be conducting the Wald test with out null hypothesis being that living area in square feet has no linear relationship with latestPrice (conducted both with and without holding the ZIP code constant). The alternative hypothesis is living area in square feet has a positive linear relationship with latestPrice (conducted both with and without holding the ZIP code constant). We will conduct this test with a significance level of 0.05
+
+Four regression models were evaluated: a simple linear regression, a regression controlling for ZIP code, and both models repeated after removing 15 observations above the 99.9th-percentile living-area cutoff of 9,634.62 square feet. ZIP codes with fewer than 100 listings were excluded from the analysis leaving us with 37 of 48 ZIP codes.
+
+```Python
+# Filter ZIP codes with at least 100 houses
+zip_counts = housing_df['zipcode'].value_counts()
+eligible_zipcodes = zip_counts[zip_counts >= 100]
+print('Total zipcodes:', housing_df['zipcode'].nunique())
+print('ZIP codes with at least 100 houses:', len(eligible_zipcodes))
+print('ZIP codes with less than 100 houses:', (zip_counts < 100).sum())
+
+valid_zipcodes = zip_counts[zip_counts >= 100].index
+filtered_df = housing_df[housing_df['zipcode'].isin(valid_zipcodes)].copy()
+
+#filter out outliers in livingAreaSqFt using the 99.9th percentile cutoff
+sqft_cutoff = filtered_df['livingAreaSqFt'].quantile(0.999)
+sqft_filtered_df = filtered_df[filtered_df['livingAreaSqFt'] <= sqft_cutoff].copy()
+sqft_filtered_df.shape
+print(len(filtered_df[filtered_df['livingAreaSqFt'] > sqft_cutoff]), "rows removed due to livingAreaSqFt outliers using 99.9th percentile cutoff of", sqft_cutoff.round(2))
+```
+Total zipcodes: 48
+ZIP codes with at least 100 houses: 37
+ZIP codes with less than 100 houses: 11
+15 rows removed due to livingAreaSqFt outliers using 99.9th percentile cutoff of 9634.62
+
+
+This first test was done between just the living area square footage and the listing price including the extreme values for square footage
+
+```Python
+import statsmodels.formula.api as smf
+
+# Fit a linear regression model using OLS with robust standard errors (HC3) with ZIP codes removed
+# from dataset that had less than 100 houses. Model linear relationship between latestPrice and
+# livingAreaSqFt.
+model = smf.ols(formula='latestPrice ~ livingAreaSqFt', data=filtered_df).fit(cov_type='HC3')
+```
+The second test was just done between the living area square footage and latestPrice, but this one removed the extreme values from square footage.
+
+```Python
+# Same model as above but with outliers in livingAreaSqFt removed using the 99.9th percentile cutoff.
+model_1 = smf.ols(formula='latestPrice ~ livingAreaSqFt', data=sqft_filtered_df).fit(cov_type='HC3')
+
+```
+The third test includes ZIP code as a categorical variable to hold zip code constant and determine if there is a statistical relationship between the coefficient and latestPrice (this test included the extreme values in square footage).
+
+```Python
+# Linear regression model without removing outliers in livingAreaSqFt but including ZIP code
+# as a categorical variable in the model to get relationship holding ZIP code constant.
+model_2 = smf.ols(formula='latestPrice ~ livingAreaSqFt + C(zipcode)', data=filtered_df).fit(cov_type='HC3')
+
+```
+Lastly, this final test does the same test as above with the extreme values in square footage removed.
+
+```Python
+# Same model as above but with outliers in livingAreaSqFt removed using the 99.9th percentile cutoff.
+model_3 = smf.ols(formula='latestPrice ~ livingAreaSqFt + C(zipcode)', data=sqft_filtered_df).fit(cov_type='HC3')
+
+```
+
+
+We then create a visualization
+```Python
+# 15 extreme values from square footage
+extreme_sqft_values = filtered_df.loc[
+    ~filtered_df.index.isin(sqft_filtered_df.index)
+]
+
+x = np.linspace(
+    filtered_df['livingAreaSqFt'].min(),
+    filtered_df['livingAreaSqFt'].max(),
+    200
+)
+
+#create x-values for all and filtered sets and add to dataframe
+x_filtered = np.linspace(
+    sqft_filtered_df['livingAreaSqFt'].min(),
+    sqft_filtered_df['livingAreaSqFt'].max(),
+    200
+)
+
+sqft_all = pd.DataFrame({'livingAreaSqFt': x})
+sqft_filtered = pd.DataFrame({'livingAreaSqFt': x_filtered})
+
+# plot
+fig, ax = plt.subplots(figsize=(10, 6))
+
+# Homes not including the extreme sqft observations
+ax.scatter(
+    sqft_filtered_df['livingAreaSqFt'],
+    sqft_filtered_df['latestPrice'],
+    alpha=0.1,
+    s=12,
+    label='Homes within extreme value cutoff'
+)
+
+# Homes marked as extreme sqft observations
+ax.scatter(
+    extreme_sqft_values['livingAreaSqFt'],
+    extreme_sqft_values['latestPrice'],
+    marker='x',
+    color='red',
+    alpha=0.7,
+    s=40,
+    label='Homes with extreme sqft values (>9634.62 sqft)'
+)
+
+# Regression lines from simple linear models without holding ZIP code constant
+ax.plot(
+    x,
+    model.predict(sqft_all),
+    linewidth=2,
+    label='Regression with Extreme Values'
+)
+
+ax.plot(
+    x_filtered,
+    model_1.predict(sqft_filtered),
+    linewidth=2,
+    label='Regression without Extreme Values'
+)
+
+ax.set_xlabel('Living Area (Square Feet)')
+ax.set_ylabel('Latest Price ($)')
+ax.set_title('Relationship Between Living Area and Latest Price')
+ax.ticklabel_format(style='plain', axis='y')
+ax.grid(alpha=0.2)
+ax.legend()
+plt.tight_layout()
+plt.show()
+
+```
+
+![living_area_vs_Price](images/living_area_vs_price)
+
+Next we run through fitted model data for each model to get statistics from the each model. We return in table format and include a column for decision to reject or fail to reject.
+
+```Python
+# Combine the models above into a dictionary.
+models = {
+    'Price vs. Square Footage (includes extreme square footage values):': model,
+    'Price vs. Square Footage (extreme square footage values removed):' : model_1,
+    'Price vs. Square Footage + Zip codes (includes extreme square footage values):': model_2,
+    'Price vs. Square Footage + Zip codes (extreme square footage values removed):': model_3
+}
+
+# Run through fitted model data for each model to get statistics from the each model.
+# Return in table format and include a column for decision to reject or fail to reject.
+table = []
+
+for name, fitted_model in models.items():
+    beta = fitted_model.params['livingAreaSqFt']
+    se = fitted_model.bse['livingAreaSqFt']
+    z_stat = fitted_model.tvalues['livingAreaSqFt']
+    p_one_side = norm.sf(z_stat)
+
+    table.append({
+        'Model': name,
+        'N': int(fitted_model.nobs),
+        'Coefficient ($/sq ft)': beta,
+        'Robust SE': se,
+        'Wald Statistic (z)': z_stat,
+        'One-sided P-Value': p_one_side,
+        'R Squared': fitted_model.rsquared,
+        'Decision': ('Reject Null' if p_one_side < 0.05
+        else 'Fail to Reject Null')
+    })
+
+wald_results = pd.DataFrame(table)
+display(
+    wald_results.style.format({
+        'Coefficient ($/sq ft)': '${:.2f}',
+        'Robust SE': '{:.2f}',
+        'Wald Statistic (z)': '{:.2f}',
+        'One-sided P-Value': '{:.2f}',
+        'R Squared': '{:.2f}'
+    }))
+
+```
+
+ | Model                                                                          |     N |   Coefficient ($/sq ft) |   Robust SE |   Wald Statistic (z) |   One-sided P-Value |   R Squared | Decision            |
+|:-------------------------------------------------------------------------------|------:|------------------------:|------------:|---------------------:|--------------------:|------------:|:--------------------|
+| Price vs. Square Footage (includes extreme square footage values):             | 14934 |                  152.35 |      103.11 |                 1.48 |              0.0698 |      0.2169 | Fail to Reject Null |
+| Price vs. Square Footage (extreme square footage values removed):              | 14919 |                  254.38 |        7.88 |                32.27 |              0      |      0.367  | Reject Null         |
+| Price vs. Square Footage + Zip codes (includes extreme square footage values): | 14934 |                  122.12 |      139.36 |                 0.88 |              0.1905 |      0.4083 | Fail to Reject Null |
+| Price vs. Square Footage + Zip codes (extreme square footage values removed):  | 14919 |                  266.55 |       10.48 |                25.43 |              0      |      0.5664 | Reject Null         |
+
+#### Conclusion
+
+When all observations were included, the estimated coefficients were 152.35 per square foot without controlling the ZIP code and 122.12 per square foot with controlling the ZIP code. Neither model provided sufficient evidence to reject the null hypothesis at the 5% significance level with p-values of .07 and .19 respectively.
+
+After removing the extreme square footage values, the estimated codfficients increased to 254.38 and 266.55 per square foot, respectively. Both models provided strong statistical evidence to reject the null hypothesis at a 5% significance level with p-values of 0 for both.
+
+These results indicate that the statistical conclusion is sensitive to the inclusion of the extreme square footage observations. The similar pattern across the two types of models suggest that this sensitivity is evident both with and without controlling the ZIP codes.
 
