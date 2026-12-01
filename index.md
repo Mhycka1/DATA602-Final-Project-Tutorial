@@ -867,3 +867,74 @@ min       97500.00
 max      790000.00
 Name: latestPrice, dtype: object
 
+#### Statistical Test Two
+
+For this test we will be doing Spearman rank correlation. Our null hypothesis is that there is no monotonic association between house age and listing price. Our alternative hypothesis is that there is no monotonic association between house age and listing price. We will be conducting this test with a significance level of 0.05
+
+First we create an age column using the year built values subtracted from 2021 which is when the data was scrapped. After that we check to see if here are any rows with missing values
+
+```Python
+d = housing_df[["yearBuilt", "latest_saleyear", "latestPrice"]].copy()
+# 2021 is when this data for this dataset was scraped
+d["age"] = 2021 - d["yearBuilt"]
+
+n_before = len(d)
+d = d.dropna()
+d = d[(d["yearBuilt"] > 1800) & (d["age"] >= 0) & (d["latestPrice"] > 0)]
+print(f"Rows used: {len(d):,} (dropped {n_before - len(d):,} invalid/missing)")
+```
+Rows used: 15,171 (dropped 0 invalid/missing)
+
+With no missing values we can then do Spearman rank and also calculate the confidence interval for that value
+
+```Python
+alpha = 0.05
+
+rho, p = stats.spearmanr(d["age"], d["latestPrice"])
+n = len(d)
+
+# Bootstrap 95% CI for rho
+rng = np.random.default_rng(42)
+boot = []
+for _ in range(1000):
+    idx = rng.integers(0, n, n)
+    boot.append(stats.spearmanr(d["age"].values[idx], d["latestPrice"].values[idx])[0])
+ci_lo, ci_hi = np.percentile(boot, [2.5, 97.5])
+
+print(f"Spearman rho:  {rho:.3f}")
+print(f"number of listings: {n:,}")
+print(f"95% Confidence Interval for rho: [{ci_lo:.3f}, {ci_hi:.3f}]")
+print(f"p-value: {p:.10f}")
+```
+Spearman rho:  -0.044  
+number of listings: 15,171  
+95% Confidence Interval for rho: [-0.060, -0.027]  
+p-value: 0.0000000794  
+
+So here we see a rho value of -0.044. Spearman rank coefficient ranges from -1 to 1, with 0 representing no monotonic association, 1 meaning price goes up with age and -1 meaning price goes down with age. Having a rho of -0.044 means there is a very weak negative correlation between age and price.
+
+The confidence interval shows us the plausible values for the true correlation with a lower bound of -0.060 and an upper bound of -0.027. Meaning if repeatedly sampling 95% of intervals woiuld contain the true population correlation.
+
+However, despite the Spearman rank test showing a very weak association the p-value was far beneath the alpha of 0.05 which means we reject the null hypothesis and conclude that there is a statistically significant correlation between house age and listing price. The association itself is just very weak.
+
+```Python
+age_rank = stats.rankdata(d["age"])
+price_rank = stats.rankdata(d["latestPrice"])
+
+
+# Figure 1: Raw data
+y_max = 2_000_000
+
+fig1, ax = plt.subplots(figsize=(8, 6))
+ax.scatter(d["age"], d["latestPrice"], alpha=0.15, s=8, color="steelblue")
+ax.set_ylim(0, y_max)
+ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"${x/1000:,.0f}K"))
+ax.set_xlabel("House age (years)")
+ax.set_ylabel("Listing price (thousands of USD)")
+ax.set_title("House Age vs Listing Price (Austin, TX)")
+plt.tight_layout()
+plt.show()
+
+n_hidden = (d["latestPrice"] > y_max).sum()
+print(f"{n_hidden:,} of {len(d):,} listings are above ${y_max:,} and not shown")
+```
