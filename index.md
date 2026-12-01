@@ -844,7 +844,7 @@ print(zip_04.describe().apply(lambda x: f"{x:.2f}"))
 print("=== Descriptive Statistics for Zipcode 78748 ===")
 print(zip_48.describe().apply(lambda x: f"{x:.2f}"))
 ```
-![png]("C:\Users\Michael\Downloads\zipcode_dist(2).png")
+![Zipcode Distribution](images/zipcode_distribution%20stat%20test%201.png)
 
  === Descriptive Statistics for Zipcode 78704 ===
 count        706.00
@@ -938,3 +938,8 @@ plt.show()
 n_hidden = (d["latestPrice"] > y_max).sum()
 print(f"{n_hidden:,} of {len(d):,} listings are above ${y_max:,} and not shown")
 ```
+![House Age vs Price](images/house_age_vs_price_stat_test2.png)
+
+![House Age vs Price](./images/house_age_vs_price_stat_test2.png)
+
+
