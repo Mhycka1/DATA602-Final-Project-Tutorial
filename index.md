@@ -33,9 +33,19 @@ Our data is a dataset of 15,171 different houses within the Austin area listing 
 
 [Link to the dataset](https://www.kaggle.com/datasets/ericpierce/austinhousingprices)
 
-IDK WHAT'S GONNA BE THE FINAL THING FOR DATA CLEANING
+Now to transform the dataset to a suitable format for analysis we first import pandas and kagglehub in order to download the dataset. Following this download we convert it into a dataframe. There are also several packages that need to be imported for later use
 
-Now to transform the dataset to a suitable format for analysis we first import pandas and kagglehub in order to download the dataset. Following this download we convert it into a dataframe
+```Python
+import matplotlib.pyplot as plt
+import scipy.stats as scipy
+from scipy.stats import norm
+import numpy as np
+import os
+from kagglehub import KaggleDatasetAdapter
+from scipy import stats
+from matplotlib.ticker import FuncFormatter
+import seaborn as sns
+```
 
 ```Python
 import pandas as pd
@@ -202,25 +212,26 @@ print(correlations.head(10))
 print("Top 5 Negative Correlations with latestPrice")
 print(correlations.tail(5))
 ```   
-Top 10 Positive Correlations with latestPrice
-latestPrice                 1.000000
-numOfBathrooms              0.504738
-livingAreaSqFt              0.467034
-numOfBedrooms               0.299839
-avgSchoolRating             0.293101
-numOfStories                0.200555
-MedianStudentsPerTeacher    0.198208
-garageSpaces                0.157443
-parkingSpaces               0.156811
-numOfElementarySchools      0.155988
+Top 10 Positive Correlations with latestPrice  
+latestPrice                 1.000000  
+numOfBathrooms              0.504738  
+livingAreaSqFt              0.467034  
+numOfBedrooms               0.299839  
+avgSchoolRating             0.293101  
+numOfStories                0.200555  
+MedianStudentsPerTeacher    0.198208  
+garageSpaces                0.157443  
+parkingSpaces               0.156811  
+numOfElementarySchools      0.155988  
 Name: latestPrice, dtype: float64
-Top 5 Negative Correlations with latestPrice
-propertyTaxRate       -0.062179
+
+Top 5 Negative Correlations with latestPrice  
+propertyTaxRate       -0.062179  
 zipcode               -0.145946
-numOfPrimarySchools   -0.170927
-longitude             -0.184079
-numOfHighSchools      -0.201821
-Name: latestPrice, dtype: float64
+numOfPrimarySchools   -0.170927  
+longitude             -0.184079  
+numOfHighSchools      -0.201821  
+Name: latestPrice, dtype: float64  
 
 ## First Statistical Method
 
