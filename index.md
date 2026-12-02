@@ -1121,7 +1121,7 @@ plt.show()
 
 ```
 
-![living_area_vs_Price](images/living_area_vs_price)
+![living_area_vs_Price](images/living_area_vs_price.png)
 
 Next we run through fitted model data for each model to get statistics from the each model. We return in table format and include a column for decision to reject or fail to reject.
 
