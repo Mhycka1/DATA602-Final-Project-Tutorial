@@ -1183,3 +1183,132 @@ After removing the extreme square footage values, the estimated codfficients inc
 
 These results indicate that the statistical conclusion is sensitive to the inclusion of the extreme square footage observations. The similar pattern across the two types of models suggest that this sensitivity is evident both with and without controlling the ZIP codes.
 
+# Primary/Machine Learning Analysis
+
+To predict housing prices we formulated this as a supervised regression problem. We did this because the dataset contains labeled observations which means we can train models using the known sale prices as the target variables. We evaluated four different models: linear regression, decision tree regression, support vector regression (SVR) and random forest regression. Our objective was to identify the model that best explained the variation in housing prices while minimizing the prediction error between the model's estimated prices and the actual values of the target variable latestPrice.
+
+Our first step is ti set the features and target variable. We also remove a few features that aren't necessary. We also turn boolean features into one column which indicates if it has the feature or not
+```Python
+from sklearn.linear_model import LinearRegression, ElasticNet
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.svm import SVR
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import (cross_val_score, KFold, train_test_split,
+                                     RandomizedSearchCV, learning_curve,
+                                     validation_curve)
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, PolynomialFeatures
+from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error, root_mean_squared_error
+
+# Copy dataframe to avoid modifying the original data.
+model_df = housing_df.copy()
+
+# Identify numeric and categorical features removing identifiers or features that are not relevevant for modeling.
+numeric_features = ['latitude', 'longitude', 'propertyTaxRate', 'garageSpaces', 'parkingSpaces', 'yearBuilt', 'numPriceChanges',
+                    'latest_saleyear', 'numOfAccessibilityFeatures', 'numOfAppliances', 'numOfParkingFeatures',
+                    'numOfPatioAndPorchFeatures', 'numOfSecurityFeatures', 'numOfWaterfrontFeatures', 'numOfWindowFeatures', 'numOfCommunityFeatures',
+                    'lotSizeSqFt', 'livingAreaSqFt', 'numOfPrimarySchools', 'numOfElementarySchools', 'numOfMiddleSchools', 'numOfHighSchools',
+                    'avgSchoolDistance', 'avgSchoolRating', 'avgSchoolSize', 'MedianStudentsPerTeacher', 'numOfBathrooms', 'numOfBedrooms',
+                    'numOfStories']
+categorical_features = ['city', 'zipcode', 'homeType']
+
+bool_features =  ['hasAssociation', 'hasCooling', 'hasGarage', 'hasHeating', 'hasSpa', 'hasView']
+for col in bool_features:
+    model_df[col] = model_df[col].astype(int)
+
+model_df['zipcode'] = model_df['zipcode'].astype(str)
+
+# Define the features and target variable for modeling. The target variable is 'latestPrice' and the features are the numeric and
+# categorical features identified above. Change the 'zipcode' feature to a string type to treat it as a categorical variable for modeling.
+X = model_df[numeric_features + categorical_features + bool_features].copy()
+y = model_df['latestPrice'].copy()
+display(X.shape)
+display(y.shape)
+```
+```text
+(15171, 38)
+(15171,)
+```
+We then check the outliers for living area and lot size
+```Python
+# Set up the matplotlib figure with two subplots side-by-side
+fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+
+# Create a box plot for livingAreaSqFt
+sns.boxplot(data=housing_df, y='livingAreaSqFt', ax=axes[0], color='skyblue')
+axes[0].set_title('Distribution of Living Area (SqFt)')
+axes[0].set_ylabel('Living Area (SqFt)')
+axes[0].grid(True, linestyle='--', alpha=0.6)
+
+# Create a box plot for lotSizeSqFt
+sns.boxplot(data=housing_df, y='lotSizeSqFt', ax=axes[1], color='salmon')
+axes[1].set_title('Distribution of Lot Size (SqFt)')
+axes[1].set_ylabel('Lot Size (SqFt)')
+axes[1].grid(True, linestyle='--', alpha=0.6)
+
+# Adjust the layout and display the plots
+plt.tight_layout()
+plt.show()
+```
+![Lot size and living area dist](images/)
+
+From the graphs we see there are some outliers in the distribution that are far beyond what's normal. We then setup a filtered dataset that removes homes that are above the 99.9% quartile for livingAreaSqFt to analyze if this affects how the model can explain the variance of the target variable. The target variable is highly skewed right so we transform the target variable with a logarithmic transformation to use as another form of analysis between the models. We also do this transofrmation for lotSizeSqFt and livingAreaSqFt
+
+We also noticed there are some suspiciousy low prices which are presumably rent prices that were erroniously catalogued in the housing database as the house price. As a result we removed all homes with prices under $50,000. We also removed all empty lots (zero beds, baths, or living area under 200 sqft) since empty lots follow different pricing patterns from homes.
+
+```Python
+print("Prices under $50k:", (housing_df['latestPrice'] < 50_000).sum())
+print("Living area < 200 sqft:", (housing_df['livingAreaSqFt'] < 200).sum())
+print("Zero bathrooms or bedrooms:", ((housing_df['numOfBathrooms'] == 0) | (housing_df['numOfBedrooms'] == 0)).sum())
+```
+```text
+Prices under $50k: 14
+Living area < 200 sqft: 0
+Zero bathrooms or bedrooms: 137
+```
+```Python
+# Define features and target for modeling removing outliers in livingAreaSqFt using the 99.9th percentile cutoff. The target variable is
+# 'latestPrice' and the features are the numeric and categorical features identified above.
+adj_model = model_df[
+    (model_df['latestPrice'] >= 50_000) &
+    (model_df['numOfBathrooms'] > 0) &
+    (model_df['numOfBedrooms'] > 0) &
+    (model_df['lotSizeSqFt'] > 0)
+].copy()
+
+
+sqft_cutoff_model = adj_model['livingAreaSqFt'].quantile(0.999)
+sqft_filt_model_df = adj_model[adj_model['livingAreaSqFt'] <= sqft_cutoff_model].copy()
+
+X_filt = sqft_filt_model_df[numeric_features + categorical_features + bool_features].copy()
+y_filt = sqft_filt_model_df['latestPrice'].copy()
+```
+```Python
+# Do log transformation on skewed features 'lotSizeSqFt' and 'livingAreaSqFt',
+# and target variable 'latestPrice'.
+log_model_df = sqft_filt_model_df.copy()
+
+for col in ["lotSizeSqFt", "livingAreaSqFt", "latestPrice"]:
+    log_model_df[col] = np.log1p(log_model_df[col].clip(lower=0))
+
+
+X_filt_log = log_model_df[numeric_features + categorical_features + bool_features].copy()
+y_filt_log = log_model_df['latestPrice'].copy()
+```
+Finally, we do some feature extraction, creating features that may be helpful: house_age, dist_downtown (distance from the house to downtown austin), live_to_lot_ratio (ratio of living area to lot area), and bath_to_bed_ratio (ratio of bathrooms to bedrooms).
+```Python
+final_model_df = log_model_df.copy()
+final_model_df['house_age'] = final_model_df['latest_saleyear'] - final_model_df['yearBuilt']
+final_model_df['dist_downtown'] = np.sqrt(
+    (final_model_df['latitude'] - 30.2672)**2 + (final_model_df['longitude'] - (-97.7431))**2
+)
+final_model_df['live_to_lot_ratio'] = final_model_df['livingAreaSqFt'] / final_model_df['lotSizeSqFt']
+final_model_df['bath_to_bed_ratio'] = final_model_df['numOfBathrooms'] / np.maximum(1,final_model_df['numOfBedrooms'])
+
+numeric_features.extend(['house_age', 'dist_downtown', 'live_to_lot_ratio', 'bath_to_bed_ratio'])
+
+X_final = final_model_df[numeric_features + categorical_features + bool_features].copy()
+y_final = final_model_df['latestPrice'].copy()
+
+```
