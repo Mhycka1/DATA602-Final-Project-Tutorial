@@ -80,10 +80,13 @@ First we want to get an idea of the amount of rows and columns in the dataset, a
 ```Python
 data_df.shape
 ```
+```text
 (15171, 47)
+```
 ```Python
 data_df.columns
 ```
+```text
 Index(['zpid', 'city', 'streetAddress', 'zipcode', 'description', 'latitude',
        'longitude', 'propertyTaxRate', 'garageSpaces', 'hasAssociation',
        'hasCooling', 'hasGarage', 'hasHeating', 'hasSpa', 'hasView',
@@ -99,10 +102,11 @@ Index(['zpid', 'city', 'streetAddress', 'zipcode', 'description', 'latitude',
        'avgSchoolSize', 'MedianStudentsPerTeacher', 'numOfBathrooms',
        'numOfBedrooms', 'numOfStories', 'homeImage'],
       dtype='object')
-
+```
 ```Python
 data_df.info()
 ```
+```text
 <class 'pandas.core.frame.DataFrame'>
 RangeIndex: 15171 entries, 0 to 15170
 Data columns (total 47 columns):
@@ -157,7 +161,7 @@ Data columns (total 47 columns):
  46  homeImage                   15171 non-null  object 
 dtypes: bool(6), float64(9), int64(25), object(7)
 memory usage: 4.8+ MB
-
+```
 We can see above from info() that all the columns have 15171 values except for the description column which is missing two. This is however inconsequential to our analysis so we will neither remove or fill in these missing descriptions
 
 Next we get the average, median and standard deviation for listing price, bedroom number, bathroom number, and square footage by city.
@@ -211,7 +215,8 @@ correlations = numeric_df.corr()['latestPrice'].sort_values(ascending=False)
 print(correlations.head(10))
 print("Top 5 Negative Correlations with latestPrice")
 print(correlations.tail(5))
-```   
+```
+```text 
 Top 10 Positive Correlations with latestPrice  
 latestPrice                 1.000000  
 numOfBathrooms              0.504738  
@@ -232,7 +237,7 @@ numOfPrimarySchools   -0.170927
 longitude             -0.184079  
 numOfHighSchools      -0.201821  
 Name: latestPrice, dtype: float64  
-
+```
 ## First Statistical Method
 
 This section will do a Kruskal Wallis test. Our null hypothesis is that the distribution of house prices is the same across different zipcodes. The alternative hypothesis is that different zipcodes havve different distributions of home prices. We will conduct this test with a significance level of 0.05
@@ -247,10 +252,11 @@ print(f"Original unique zipcodes: {housing_df['zipcode'].nunique()}")
 print(f"Zipcodes with >= 100 houses: {len(valid_zipcodes)}")
 print(f"Filtered dataset shape: {filtered_df.shape}\n")
 ```
+```text
 Original unique zipcodes: 48
 Zipcodes with >= 100 houses: 37
 Filtered dataset shape: (14934, 47)
-
+```
 Next we group the prices by their filtered zipcode and then conduct the Kruskal-Wallis H-test using these filtered groups
 
 ```Python
@@ -266,10 +272,11 @@ if p_val_kruskal < 0.05:
 else:
     print("Result: Fail to reject the null hypothesis. There is no significant difference in price distributions across the selected zipcodes.")
 ```
+```text
 H-statistic: 8069.4955
 p-value: 0.0
 Result: Reject the null hypothesis. The distribution of prices is significantly different across the selected zipcodes.
-
+```
 
 We see that the P-value is so small that it is recorded as 0.0. This falls well below the significance level, meaning the null hypothesis is rejected and there is a statistically significant difference in the distributions of prices between the zipcodes.
 
@@ -856,7 +863,7 @@ print("=== Descriptive Statistics for Zipcode 78748 ===")
 print(zip_48.describe().apply(lambda x: f"{x:.2f}"))
 ```
 ![Zipcode Distribution](images/zipcode_distribution%20stat%20test%201.png)
-
+```text
  === Descriptive Statistics for Zipcode 78704 ===
 count        706.00
 mean      839770.92
@@ -877,7 +884,7 @@ min       97500.00
 75%      360000.00
 max      790000.00
 Name: latestPrice, dtype: object
-
+```
 ## Second Statistical Method
 
 For this test we will be doing Spearman rank correlation. Our null hypothesis is that there is no monotonic association between house age and listing price. Our alternative hypothesis is that there is no monotonic association between house age and listing price. We will be conducting this test with a significance level of 0.05
@@ -894,8 +901,9 @@ d = d.dropna()
 d = d[(d["yearBuilt"] > 1800) & (d["age"] >= 0) & (d["latestPrice"] > 0)]
 print(f"Rows used: {len(d):,} (dropped {n_before - len(d):,} invalid/missing)")
 ```
+```text
 Rows used: 15,171 (dropped 0 invalid/missing)
-
+```
 With no missing values we can then do Spearman rank and also calculate the confidence interval for that value
 
 ```Python
@@ -917,11 +925,12 @@ print(f"number of listings: {n:,}")
 print(f"95% Confidence Interval for rho: [{ci_lo:.3f}, {ci_hi:.3f}]")
 print(f"p-value: {p:.10f}")
 ```
+```text
 Spearman rho:  -0.044  
 number of listings: 15,171  
 95% Confidence Interval for rho: [-0.060, -0.027]  
 p-value: 0.0000000794  
-
+```
 So here we see a rho value of -0.044. Spearman rank coefficient ranges from -1 to 1, with 0 representing no monotonic association, 1 meaning price goes up with age and -1 meaning price goes down with age. Having a rho of -0.044 means there is a very weak negative correlation between age and price.
 
 The confidence interval shows us the plausible values for the true correlation with a lower bound of -0.060 and an upper bound of -0.027. Meaning if repeatedly sampling 95% of intervals woiuld contain the true population correlation.
@@ -999,11 +1008,12 @@ sqft_filtered_df = filtered_df[filtered_df['livingAreaSqFt'] <= sqft_cutoff].cop
 sqft_filtered_df.shape
 print(len(filtered_df[filtered_df['livingAreaSqFt'] > sqft_cutoff]), "rows removed due to livingAreaSqFt outliers using 99.9th percentile cutoff of", sqft_cutoff.round(2))
 ```
+```text
 Total zipcodes: 48
 ZIP codes with at least 100 houses: 37
 ZIP codes with less than 100 houses: 11
 15 rows removed due to livingAreaSqFt outliers using 99.9th percentile cutoff of 9634.62
-
+```
 
 This first test was done between just the living area square footage and the listing price including the extreme values for square footage
 
