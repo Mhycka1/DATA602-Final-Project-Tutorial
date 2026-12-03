@@ -1312,3 +1312,866 @@ X_final = final_model_df[numeric_features + categorical_features + bool_features
 y_final = final_model_df['latestPrice'].copy()
 
 ```
+
+Next we split the data. We conduct four splits of the data to analyze between different correlations of the data. The first split uses the full dataset. The second split filters out all of the previously mentioned outliers (top 0.1% of living area, prices under $50k, and empty lots). The third split uses this filtered dataset and also uses the log transormed versions of the target variable, lotSizeSqFt, and livingAreaSqFt. The final split includes all of these changes as well as the additional features obtained through feature extraction.
+```Python
+# All model data: Training|Validation vs. Testing Data (split 80% vs. 20% for training and testing data, then
+# split the 80% to 60% training and 20% validation data). Display the shape of the training,
+# validation, and testing data to verify the splits.
+
+X_train_val, X_test, y_train_val, y_test = train_test_split(X, y, test_size=0.2, random_state=0)
+X_train, X_val, y_train, y_val = train_test_split(X_train_val, y_train_val, test_size=0.25, random_state=0)
+
+print('Training data shape:', X_train.shape)
+print('Validation data shape:', X_val.shape)
+print('Testing data shape:', X_test.shape)
+```
+```text
+Training data shape: (9102, 38)
+Validation data shape: (3034, 38)
+Testing data shape: (3035, 38)
+```
+```Python
+# Data filtered to exclude outliers
+
+X_filt_train_val, X_filt_test, y_filt_train_val, y_filt_test = train_test_split(X_filt, y_filt, test_size=0.2, random_state=0)
+X_filt_train, X_filt_val, y_filt_train, y_filt_val = train_test_split(X_filt_train_val, y_filt_train_val, test_size=0.25, random_state=0)
+
+print('Training data shape:', X_filt_train.shape)
+print('Validation data shape:', X_filt_val.shape)
+print('Testing data shape:', X_filt_test.shape)
+```
+```text
+Training data shape: (9003, 38)
+Validation data shape: (3001, 38)
+Testing data shape: (3001, 38)
+
+```
+```Python
+# Data filtered for outliers with log transformations for two features and the target variable
+
+X_filt_log_train_val, X_filt_log_test, y_log_train_val, y_log_test = train_test_split(X_filt_log, y_filt_log, test_size=0.2, random_state=0)
+X_filt_log_train, X_filt_log_val, y_log_train, y_log_val = train_test_split(X_filt_log_train_val, y_log_train_val, test_size=0.25, random_state=0)
+
+print('Training data shape:', X_filt_log_train.shape)
+print('Validation data shape:', X_filt_log_val.shape)
+print('Testing data shape:', X_filt_log_test.shape)
+```
+```text
+Training data shape: (9003, 38)
+Validation data shape: (3001, 38)
+Testing data shape: (3001, 38)
+
+```
+```Python
+#Data with all of the previous preprocessing steps (log-transformed variables, filtered for outliers)
+#Also has additional features obtained through extraction.
+
+X_final_train_val, X_final_test, y_final_train_val, y_final_test = train_test_split(X_final, y_final, test_size=0.2, random_state=0)
+X_final_train, X_final_val, y_final_train, y_final_val = train_test_split(X_final_train_val, y_final_train_val, test_size=0.25, random_state=0)
+
+print('Training data shape:', X_final_train.shape)
+print('Validation data shape:', X_final_val.shape)
+print('Testing data shape:', X_final_test.shape)
+```
+```text
+Training data shape: (9003, 42)
+Validation data shape: (3001, 42)
+Testing data shape: (3001, 42)
+```
+Next we define preprocessing pipelines for numeric and categorical features. The numeric features are scalled using StandardScaler while the categorical features will be one-hot encoded using OneHotEncoder. The ColumnTransformer will combine these two pipelines into a single preprocessing step that can be applied to the data before modeling
+```Python
+numeric_transformer = Pipeline(steps=[
+    ('scaler', StandardScaler())
+])
+
+categorical_transformer = Pipeline(steps=[
+    ('onehot', OneHotEncoder(handle_unknown='ignore', sparse_output=False))
+])
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ('num', numeric_transformer, lambda df: [col for col in numeric_features if col in df.columns]),
+        ('cat', categorical_transformer, categorical_features)
+    ],
+    remainder='passthrough'
+)
+```
+Next we create a dictionary of our models to test and we set up a standard KFold cross-validation with 5 folds. The model dictionary will serve to conduct initial evaluation. Linear Regression was chosen as a baseline comparison to determine if the model can find linear patterns to explain the data. Decision Tree and Random Forest were utilized to investigate the non-linear patterns in the data. Support Vector Regression was utilized to see if looking at features in a higher dimensional feature space might help to recognize patterns in the data
+```Python
+# Set the cross-validation strategy.
+cv = KFold(n_splits=5, shuffle=True, random_state=0)
+
+# Define a dictionary of models to be evaluated. Each model is wrapped in a Pipeline that includes the preprocessing step defined above.
+# The models included are Linear Regression, Decision Tree, Support Vector Machine, and Random Forest.
+
+models = {
+    'Linear Regression': Pipeline([
+        ('preprocess', preprocessor),
+        ('model', LinearRegression())
+    ]),
+    'Decision Tree': Pipeline([
+        ('preprocess', preprocessor),
+        ('model', DecisionTreeRegressor(random_state=0))
+        ]),
+    'Support Vector Machine': Pipeline([
+        ('preprocess', preprocessor),
+        ('model', SVR(kernel='rbf'))
+    ]),
+    'Random Forest': Pipeline([
+        ('preprocess', preprocessor),
+        ('model', RandomForestRegressor(random_state=0))
+    ]),
+}
+```
+
+We now generate R^2 scores and standard deviations in order to compare performance of our models
+```Python
+# For each model in the dictionary, perform cross-validation using the training data and calculate the R^2 score.
+# Print the mean R^2 score and standard deviation across folds for each model. This will help evaluate the baseline
+# performance of each model on the training data.
+
+for model_name, model in models.items():
+    scores = cross_val_score(model, X_train, y_train, cv=cv, scoring='r2', n_jobs=-1)
+    print(f'{model_name} Mean R^2 Score/Standard Deviation: {scores.mean():.3f} / {scores.std():.3f}')
+```
+```text
+Linear Regression Mean R^2 Score/Standard Deviation: 0.401 / 0.368
+Decision Tree Mean R^2 Score/Standard Deviation: 0.449 / 0.089
+Support Vector Machine Mean R^2 Score/Standard Deviation: -0.063 / 0.013
+Random Forest Mean R^2 Score/Standard Deviation: 0.711 / 0.056
+```
+From the initial baseline, we removed the outlier values. After evaluation, we can see that it improves the performance of the Linear Regression model. However, the other models perform about the same.
+```Python
+# Cross validation for filtered dataset
+for model_name, model in models.items():
+    scores = cross_val_score(model, X_filt_train, y_filt_train, cv=cv, scoring='r2', n_jobs=-1)
+    print(f'{model_name} Mean R^2 Score/Standard Deviation: {scores.mean():.3f} / {scores.std():.3f}')
+```
+```text
+Linear Regression Mean R^2 Score/Standard Deviation: 0.672 / 0.039
+Decision Tree Mean R^2 Score/Standard Deviation: 0.432 / 0.112
+Support Vector Machine Mean R^2 Score/Standard Deviation: -0.071 / 0.013
+Random Forest Mean R^2 Score/Standard Deviation: 0.712 / 0.023
+```
+Now we test the filtered dataset with the log transformed features and target variable. This improves the performance of all of the models rather significantly. The Support Vector Machine especially sees an improvement, jumping from -0.071 to 0.795, becoming the second best performing model, closely behind random fores
+```Python
+# Cross validation for filtered data set with log transformations.
+
+for model_name, model in models.items():
+    scores = cross_val_score(model, X_filt_log_train, y_log_train, cv=cv, scoring='r2', n_jobs=-1)
+    print(f'{model_name} Mean R^2 Score/Standard Deviation: {scores.mean():.3f} / {scores.std():.3f}')
+```
+```text
+Linear Regression Mean R^2 Score/Standard Deviation: 0.784 / 0.007
+Decision Tree Mean R^2 Score/Standard Deviation: 0.612 / 0.007
+Support Vector Machine Mean R^2 Score/Standard Deviation: 0.795 / 0.005
+Random Forest Mean R^2 Score/Standard Deviation: 0.803 / 0.002
+
+```
+Lastly, we run evaluation on the final dataset, including all of the previous changes and transformations, as well as the inclusion of additional features created through feature extraction. This results in improvements to all four models, although the improvements are very small (increase to R^2 of about 0.01).
+```Python
+# Cross validation for final data set, filtered, log transformed, and with additional features
+
+for model_name, model in models.items():
+    scores = cross_val_score(model, X_final_train, y_final_train, cv=cv, scoring='r2', n_jobs=-1)
+    print(f'{model_name} Mean R^2 Score/Standard Deviation: {scores.mean():.3f} / {scores.std():.3f}')
+```
+```text
+Linear Regression Mean R^2 Score/Standard Deviation: 0.793 / 0.005
+Decision Tree Mean R^2 Score/Standard Deviation: 0.619 / 0.019
+Support Vector Machine Mean R^2 Score/Standard Deviation: 0.803 / 0.006
+Random Forest Mean R^2 Score/Standard Deviation: 0.808 / 0.006
+
+```
+After doing our comparisons we look to tune our hyperparameters. For tuning we use randomized search vice a grid search to use less computational resources due to resource constraints and how computationally expensive it would be to do a full grid search on all the random forest and SVR parameters for a large dataset.
+
+First, we will evaluate using regularization to see if we might be able to improve how the model is able to recognize patterns linearly. We evaluate adjustments in the alpha parameter to take different step sizes for gradient descent and we adjust the L1_ratio to try different ratios of weights for Ridge and Lasso regularization within the Elastic Net.
+```Python
+# Randomized Search for Hyperparameter Tuning of Elastic Net Regularization using filtered low and livingAreasqft data and log-transformed feature and target variables.
+# Chose the combination of filtered livingAreasqft data and log-transformed target variable since it had the best baseline performance for R^2
+# out of the three data combinations evaluated above.
+from scipy.stats import loguniform
+
+en = Pipeline([
+    ('preprocess', preprocessor),
+    ('model', ElasticNet(alpha=0.1, max_iter=20000, random_state=0))
+    ])
+
+en_param_grid = {
+    'model__alpha': loguniform(1e-5, 10),
+    'model__l1_ratio': [0.2, 0.5, 0.7, 1.0]
+}
+
+en_random_search = RandomizedSearchCV(
+    estimator=en,
+    param_distributions=en_param_grid,
+    n_iter=20,
+    cv=cv,
+    scoring='r2',
+    random_state=0,
+    n_jobs=1,
+    verbose=1
+)
+
+en_random_search.fit(X_filt_log_train, y_log_train)
+print(f'Best parameters found: {en_random_search.best_params_}')
+print(f'Best R^2 score from cross-validation using log transformed target: {en_random_search.best_score_:.3f}')
+```
+```text
+Fitting 5 folds for each of 20 candidates, totalling 100 fits
+Best parameters found: {'model__alpha': np.float64(2.1891618132748272e-05), 'model__l1_ratio': 0.2}
+Best R^2 score from cross-validation using log transformed target: 0.784
+
+```
+The best R-squared value from the random search came up with 0.784 showing that regularization did not improve performance over our baseline Linear Regression model.
+
+We then perform hyperparameter tuning for our Support Vector Regression model. The hyperparameters evaluated are C, gamma, and epsilon. Where C is the penalty given to predicting a value outside of the epsilon region, gamma controls the influence of a training observation when using a kernel, and epsilon is the tolerance region around a predicted regression function within which errors are not penalized.
+```Python
+# Plot validation curves through various C-values on training data and cross-validation.
+c_range = [0.1, 0.5, 1, 5, 10, 20, 30, 40, 50, 100, 200, 300, 400, 500]
+
+train_scores, val_scores = validation_curve(
+    models['Support Vector Machine'], X_final_train, y_final_train, param_name='model__C',
+    param_range=c_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(c_range, train_mean, marker='o', label='Training R^2')
+plt.plot(c_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('C Penalty Value')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - SVR')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![svr c penalty](images/svr_c_val_curve)
+
+```Python
+# Plot validation curves through various gamma values on training data and cross-validation.
+gamma_range = [.00001, .0001, .001, .01, .1, 1]
+
+train_scores, val_scores = validation_curve(
+    models['Support Vector Machine'], X_final_train, y_final_train, param_name='model__gamma',
+    param_range=gamma_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(gamma_range, train_mean, marker='o', label='Training R^2')
+plt.plot(gamma_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('Gamma Value')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - SVR')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![svr gamma penalty](images/svr_gamma_val_curve)
+
+```Python
+# Plot validation curves through various epsilon values on training data and cross-validation.
+epsilon_range = [.00001, .0001, .001, .01, .1, 0.5, 1]
+
+train_scores, val_scores = validation_curve(
+    models['Support Vector Machine'], X_final_train, y_final_train, param_name='model__epsilon',
+    param_range=epsilon_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(epsilon_range, train_mean, marker='o', label='Training R^2')
+plt.plot(epsilon_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('Epsilon Value')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - SVR')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![svr gamma penalty](images/svr_epsilon_val_curve)
+
+```Python
+SVR_param_grid = {
+    'model__C': [0.5, 1, 5, 10],
+    'model__gamma': [.00001, .0001, .001],
+    'model__epsilon': [.00001, .0001, .001, .01, .1]
+}
+
+svr_random_search = RandomizedSearchCV(
+    estimator=models['Support Vector Machine'],
+    param_distributions=SVR_param_grid,
+    n_iter=20,
+    cv=cv,
+    scoring='r2',
+    random_state=0,
+    n_jobs=1,
+    verbose=1
+)
+
+svr_random_search.fit(X_final_train, y_final_train)
+print(f'Best parameters found: {svr_random_search.best_params_}')
+print(f'Best R^2 score from cross-validation using log transformed target: {svr_random_search.best_score_:.3f}')
+```
+```text
+Fitting 5 folds for each of 20 candidates, totalling 100 fits
+Best parameters found: {'model__gamma': 0.001, 'model__epsilon': 0.1, 'model__C': 10}
+Best R^2 score from cross-validation using log transformed target: 0.808
+```
+Lastly, we tune the hyperparameters for the Random Forest Model. The hyperparameters evaluated were n_estimators, max_depth, min_samples_split, min_samples_leaf, and max_features. Where n_estimators is how many trees we want to build, max_depth is how complex we want the tree to be, min_samples_split is how many samples we want before the tree can split, min_samples_leaf is the minimum number of observations required in a terminal leaf, and max_features is the proportion of features randomly considered when evaluating potential splits at each node
+```Python
+# Plot validation curves through various tree depths on training data and cross-validation.
+depth_range = [5, 10, 15, 20, 30]
+
+train_scores, val_scores = validation_curve(
+    models['Random Forest'], X_final_train, y_final_train, param_name='model__max_depth',
+    param_range=depth_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(depth_range, train_mean, marker='o', label='Training R^2')
+plt.plot(depth_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('Maximum Tree Depth')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - Random Forest')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![random forest val curve max depth](images/rand_forest_val_curve_max_depth)
+
+```Python
+# Plot validation curves through various min_sample_leaf values on training data and cross-validation.
+sample_leaf_range = [1, 2, 4, 6, 8, 10, 15, 20]
+
+train_scores, val_scores = validation_curve(
+    models['Random Forest'], X_final_train, y_final_train, param_name='model__min_samples_leaf',
+    param_range=sample_leaf_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(sample_leaf_range, train_mean, marker='o', label='Training R^2')
+plt.plot(sample_leaf_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('Minimum Samples per Leaf')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - Random Forest')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![rand forest min samples](images/rand_forest_val_curve_min_samples)
+
+```Python
+# Plot validation curves through various min_sample_split values on training data and cross-validation.
+sample_split_range = [1, 2, 4, 6, 8, 10, 15, 20]
+
+train_scores, val_scores = validation_curve(
+    models['Random Forest'], X_final_train, y_final_train, param_name='model__min_samples_split',
+    param_range=sample_split_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(sample_split_range, train_mean, marker='o', label='Training R^2')
+plt.plot(sample_split_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('Minimum Samples per Split')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - Random Forest')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![rand forest min samples split](images/rand_forest_val_curve_min_samples_split)
+
+```Python
+# Plot validation curves through various numbers of estimators on training data and cross-validation.
+estimator_range = [100, 150, 200, 250, 300, 350, 400]
+
+train_scores, val_scores = validation_curve(
+    models['Random Forest'], X_final_train, y_final_train, param_name='model__n_estimators',
+    param_range=estimator_range, cv=cv, scoring='r2', n_jobs=-1
+)
+
+train_mean = train_scores.mean(axis=1)
+cross_val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(8,5))
+
+plt.plot(estimator_range, train_mean, marker='o', label='Training R^2')
+plt.plot(estimator_range, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+plt.xlabel('Number of Estimators')
+plt.ylabel('R^2 Score')
+plt.title('Validation Curve - Random Forest')
+plt.legend()
+plt.grid(alpha=0.2)
+plt.show()
+```
+![rand forest estimators](images/rand_forest_val_curve_estimators)
+
+We then do randomized search for hyperparameter tuning of random forest regressor using filtered livingAreasqft data and log-transformed target variable. We chose the combination of filtered livingAreasqft data and log transformed target variale since it had the best baseline performance for R^2
+```Python
+rf_param_grid = {
+    'model__n_estimators': [150, 200, 250],
+    'model__max_depth': [10, 15, 20],
+    'model__min_samples_split': [2, 4, 6, 8],
+    'model__min_samples_leaf': [2, 4, 6],
+    'model__max_features': [0.5, 0.75, 1.0]
+}
+
+rf_random_search = RandomizedSearchCV(
+    estimator=models['Random Forest'],
+    param_distributions=rf_param_grid,
+    n_iter=20,
+    cv=cv,
+    scoring='r2',
+    random_state=0,
+    n_jobs=1,
+    verbose=1
+)
+
+rf_random_search.fit(X_final_train, y_final_train)
+print(f'Best parameters found: {rf_random_search.best_params_}')
+print(f'Best R^2 score from cross-validation using log transformed target: {rf_random_search.best_score_:.3f}')
+```
+```text
+Fitting 5 folds for each of 20 candidates, totalling 100 fits
+Best parameters found: {'model__n_estimators': 150, 'model__min_samples_split': 4, 'model__min_samples_leaf': 2, 'model__max_features': 0.5, 'model__max_depth': 20}
+Best R^2 score from cross-validation using log transformed target: 0.814
+
+```
+```Python
+# Define the two models using the best estimator parameters from the random searches
+# conducted above.
+tuned_svr_model = svr_random_search.best_estimator_
+tuned_rf_model = rf_random_search.best_estimator_
+```
+We create a function to plot learning curves of models for comparison through cross validation
+```Python
+def plot_learning_curve(model, X, y, title):
+
+    train_sizes, train_scores, val_scores = learning_curve(
+        model, X, y, cv=cv, scoring='r2', train_sizes=np.linspace(0.1, 1.0, 8), n_jobs=-1)
+
+    train_mean = train_scores.mean(axis=1)
+    train_std = train_scores.std(axis=1)
+
+    cross_val_mean = val_scores.mean(axis=1)
+    cross_val_std = val_scores.std(axis=1)
+
+    plt.figure(figsize=(8,5))
+
+    plt.plot(train_sizes, train_mean, marker='o', label='Training R^2')
+    plt.plot(train_sizes, cross_val_mean, marker='o', label='Cross-validation R^2')
+
+    plt.fill_between(
+        train_sizes,
+        train_mean - train_std,
+        train_mean + train_std,
+        alpha=0.15
+    )
+
+    plt.fill_between(
+        train_sizes,
+        cross_val_mean - cross_val_std,
+        cross_val_mean + cross_val_std,
+        alpha=0.15
+    )
+
+    plt.xlabel('Number of Training Samples')
+    plt.ylabel('R^2 Score')
+    plt.title(title)
+
+    plt.legend()
+    plt.grid(alpha=0.2)
+    plt.show()
+
+plot_learning_curve(tuned_svr_model, X_final_train, y_final_train, 'Learning Curve - Support Vector Regression')
+plot_learning_curve(tuned_rf_model, X_final_train, y_final_train, 'Learning Curve - Random Forest')
+```
+![learning curve comparison](images/learning_curve_comparison)
+
+Both of the learning curves appear to generalize reasonably well within the sample data for both the tuned SVR and Random Forest models. At the smaller number of training samples, the larger gap between the training R^2 value and Cross-validation R^2 value points to overfitting. However, in both models, as training samples increases, the gap closes and the Cross-validation R^2 value continues to increase closing the difference between the training R^2 value and the Cross-validation R^2 value. Though there is still a slight gap at the right side of both plots, it is relatively small and both plots appear to still be slightly increasing. The Random Forest shows more evidence of potential overfitting with the larger gap, so we could review the hyperparameters. We utilized the validation curves to help search for the best parameters to review in the Random Search, however, the parameters are still showing signs of slightly overfitting
+
+```Python
+# Predict values using the validation dataset to evaluate generalization.
+
+y_val_pred_svr = tuned_svr_model.predict(X_final_val)
+
+print(f'R^2 score on validation set using log transformed target: {r2_score(y_final_val, y_val_pred_svr):.3f}')
+print(f'Mean Squared Error on validation set using log transformed target: {mean_squared_error(y_final_val, y_val_pred_svr):.3f}')
+print(f'Mean Absolute Error on validation set using log transformed target: {mean_absolute_error(y_final_val, y_val_pred_svr):.3f}')
+
+y_val_pred_rf = tuned_rf_model.predict(X_final_val)
+
+print(f'\nR^2 score on validation set using log transformed target: {r2_score(y_final_val, y_val_pred_rf):.3f}')
+print(f'Mean Squared Error on validation set using log transformed target: {mean_squared_error(y_final_val, y_val_pred_rf):.3f}')
+print(f'Mean Absolute Error on validation set using log transformed target: {mean_absolute_error(y_final_val, y_val_pred_rf):.3f}')
+```
+```text
+R^2 score on validation set using log transformed target: 0.794
+Mean Squared Error on validation set using log transformed target: 0.060
+Mean Absolute Error on validation set using log transformed target: 0.153
+
+R^2 score on validation set using log transformed target: 0.798
+Mean Squared Error on validation set using log transformed target: 0.059
+Mean Absolute Error on validation set using log transformed target: 0.150
+
+```
+```Python
+# Calculate the permutation importance using the validation datasets in the SVR model.
+from sklearn.inspection import permutation_importance
+
+perm_importance = permutation_importance(
+    tuned_svr_model, X_final_val, y_final_val, scoring='r2', n_repeats=10, random_state=0, n_jobs=-1)
+
+importance_df = pd.DataFrame({
+    'Feature': X_final_val.columns,
+    'Importance': perm_importance.importances_mean,
+    'Std': perm_importance.importances_std
+}).sort_values('Importance', ascending=False)
+
+display(importance_df)
+```
+| Index | Feature | Importance | Std |
+|---:|---|---:|---:|
+| 17 | livingAreaSqFt | 0.475903 | 0.009611 |
+| 30 | dist_downtown | 0.466189 | 0.009244 |
+| 0 | latitude | 0.107372 | 0.004305 |
+| 1 | longitude | 0.102100 | 0.003295 |
+| 34 | zipcode | 0.085617 | 0.002417 |
+| 16 | lotSizeSqFt | 0.045079 | 0.002329 |
+| 23 | avgSchoolRating | 0.040299 | 0.002422 |
+| 26 | numOfBathrooms | 0.029951 | 0.001828 |
+| 6 | numPriceChanges | 0.022648 | 0.001522 |
+| 28 | numOfStories | 0.010234 | 0.001182 |
+| 7 | latest_saleyear | 0.009821 | 0.001312 |
+| 5 | yearBuilt | 0.009240 | 0.001540 |
+| 29 | house_age | 0.008805 | 0.001476 |
+| 13 | numOfWaterfrontFeatures | 0.006158 | 0.001154 |
+| 35 | homeType | 0.005464 | 0.000887 |
+| 21 | numOfHighSchools | 0.004559 | 0.000717 |
+| 2 | propertyTaxRate | 0.003507 | 0.001033 |
+| 31 | live_to_lot_ratio | 0.002905 | 0.000546 |
+| 11 | numOfPatioAndPorchFeatures | 0.002758 | 0.000631 |
+| 36 | hasAssociation | 0.002625 | 0.000493 |
+| 27 | numOfBedrooms | 0.002077 | 0.000628 |
+| 22 | avgSchoolDistance | 0.001752 | 0.000381 |
+| 24 | avgSchoolSize | 0.001631 | 0.000836 |
+| 9 | numOfAppliances | 0.001439 | 0.000316 |
+| 3 | garageSpaces | 0.000885 | 0.000269 |
+| 38 | hasGarage | 0.000839 | 0.000416 |
+| 32 | bath_to_bed_ratio | 0.000838 | 0.000227 |
+| 10 | numOfParkingFeatures | 0.000807 | 0.000233 |
+| 18 | numOfPrimarySchools | 0.000792 | 0.000275 |
+| 25 | MedianStudentsPerTeacher | 0.000766 | 0.000169 |
+| 15 | numOfCommunityFeatures | 0.000627 | 0.000629 |
+| 19 | numOfElementarySchools | 0.000472 | 0.000199 |
+| 40 | hasSpa | 0.000465 | 0.000454 |
+| 39 | hasHeating | 0.000368 | 0.000061 |
+| 20 | numOfMiddleSchools | 0.000295 | 0.000221 |
+| 12 | numOfSecurityFeatures | 0.000210 | 0.000185 |
+| 37 | hasCooling | 0.000092 | 0.000036 |
+| 14 | numOfWindowFeatures | 0.000085 | 0.000276 |
+| 33 | city | -0.000020 | 0.000060 |
+| 4 | parkingSpaces | -0.000024 | 0.000128 |
+| 41 | hasView | -0.000033 | 0.000078 |
+| 8 | numOfAccessibilityFeatures | -0.000084 | 0.000176 |
+
+```Python
+# Plot the values from the permutation results on a horizontal bar chart.
+plt.figure(figsize=(8,8))
+
+plt.barh(
+    importance_df['Feature'],
+    importance_df['Importance'],
+    xerr=importance_df['Std']
+)
+
+plt.xlabel('Decrease in R^2 Score')
+plt.ylabel('Feature')
+plt.title('Permutation Importance - SVR')
+
+plt.gca().invert_yaxis()
+plt.grid(axis='x', alpha=0.2)
+plt.show()
+```
+
+![permutation importance](images/permutation_importance)
+```Python
+# Compare the R^2 scores of the Random Forest and SVR models on the training and validation datasets to see how the models generalize.
+
+svr_train_pred = tuned_svr_model.predict(X_final_train)
+svr_val_pred = tuned_svr_model.predict(X_final_val)
+
+rf_train_predict = tuned_rf_model.predict(X_final_train)
+rf_val_predict = tuned_rf_model.predict(X_final_val)
+
+#Create a DataFrame to display the R2 scores for each model and sort by the validation R2 score in descending order.
+svr_r2 = [r2_score(y_final_train, svr_train_pred), r2_score(y_final_val, svr_val_pred)]
+rf_r2 = [r2_score(y_final_train, rf_train_predict), r2_score(y_final_val, rf_val_predict)]
+
+comparison_df = pd.DataFrame([svr_r2, rf_r2], columns=['Train', 'Validation'], index=['SVR', 'Random Forest'])
+comparison_df.sort_values(by='Validation', ascending=False, inplace=True)
+```
+```text
+C:\Users\ellio\AppData\Local\Temp\ipykernel_6084\2506739861.py:14: Pandas4Warning: The inplace keyword in DataFrame.sort_values is deprecated and will be removed in a future version (PDEP-8).
+See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+  comparison_df.sort_values(by='Validation', ascending=False, inplace=True)
+```
+```Python
+# Create a bar plot to visualize the R2 scores of the Random Forest and SVR models on the training and validation datasets.
+x = np.arange(len(comparison_df))
+width = 0.2
+
+fig, ax = plt.subplots(figsize=(6, 4))
+
+train_bars = ax.bar(x - width, comparison_df['Train'], width, label='Train', alpha=0.8)
+val_bars = ax.bar(x, comparison_df['Validation'], width, label='Validation', alpha=0.8)
+
+ax.set_xticks(x)
+ax.set_xticklabels(comparison_df.index, rotation=0)
+ax.set_ylabel('R^2 Score')
+ax.set_ylim(0, 1.12)
+ax.set_title('R^2 Score Comparison (tuned models): SVR vs Random Forest')
+ax.legend()
+ax.grid(axis='y')
+
+for bars in [train_bars, val_bars]:
+    for bar in bars:
+        ax.annotate(f'{bar.get_height():.4f}',
+                    xy=(bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                    xytext=(0, 3),
+                    textcoords='offset points',
+                    ha='center',
+                    va='bottom',
+                    fontsize=9)
+
+fig.tight_layout()
+plt.show()
+```
+![score comparison](images/score_comparison)
+
+Next we have to do a hypothesis test to determine if there is a statistical difference between the paired errors for SVR and random forest model. We will use the Wilcoxon Signed-Rank test and our null hypothesis will be that the paired error differences are centered around zero and the alternative hypothesis is the differences aren't centered around zero. Our significance will be 0.05
+
+```Python
+# Create a bar plot to visualize the R2 scores of the Random Forest and SVR models on the training and validation datasets.
+x = np.arange(len(comparison_df))
+width = 0.2
+
+fig, ax = plt.subplots(figsize=(6, 4))
+
+train_bars = ax.bar(x - width, comparison_df['Train'], width, label='Train', alpha=0.8)
+val_bars = ax.bar(x, comparison_df['Validation'], width, label='Validation', alpha=0.8)
+
+ax.set_xticks(x)
+ax.set_xticklabels(comparison_df.index, rotation=0)
+ax.set_ylabel('R^2 Score')
+ax.set_ylim(0, 1.12)
+ax.set_title('R^2 Score Comparison (tuned models): SVR vs Random Forest')
+ax.legend()
+ax.grid(axis='y')
+
+for bars in [train_bars, val_bars]:
+    for bar in bars:
+        ax.annotate(f'{bar.get_height():.4f}',
+                    xy=(bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                    xytext=(0, 3),
+                    textcoords='offset points',
+                    ha='center',
+                    va='bottom',
+                    fontsize=9)
+
+fig.tight_layout()
+plt.show()
+```
+
+```Python
+from scipy.stats import wilcoxon
+
+# Transform target and predicted values back from log-transformed values
+y_val_actual = np.expm1(y_final_val)
+y_val_pred_svr = np.expm1(svr_val_pred)
+y_val_pred_rf = np.expm1(rf_val_predict)
+
+# Calculate errors between the actual y-values and the predicted y-values.
+svr_errors = np.abs(y_val_actual - y_val_pred_svr)
+rf_errors = np.abs(y_val_actual - y_val_pred_rf)
+
+# calculate test statistic and p-value of Wilcoxon Signed-Rank Test
+statistic, p_value = wilcoxon(svr_errors, rf_errors, alternative='two-sided')
+
+print(f'Wilcoxon statistic: {statistic:.3f}')
+print(f'P-value: {p_value:.4f}')
+
+# Calculate paired error difference
+error_difference = svr_errors - rf_errors
+
+print(f'Mean paired error difference: ${error_difference.mean():.4f}')
+print(f'Median paired error difference: ${np.median(error_difference):.4f}')
+```
+```text
+Wilcoxon statistic: 2142262.000
+P-value: 0.0205
+Mean paired error difference: $-1455.0635
+Median paired error difference: $1761.1928
+```
+
+With a p-value of 0.0348 compared to an alpha of 0.05, there is statistical evidence to reject the null hypothesis explaining that there is a difference between the paired errors for the SVR and Random Forest model. The negative mean paired error difference indicates that the SVR model generally had smaller absolute errors. Looking at previous analysis of the two models comparing the performance on the training and validation datasets, the SVR model appears to explain about the same variation (slightly less) in the validation dataset compared to the Random Forest model, at 0.7937 compared to 0.7981, but it appears to generalize better to unseen data. Therefore, the SVR model will be utilized as our final model.
+
+```Python
+# Display final model and parameters utilized.
+print('Selected Final Model: SVR')
+print('Best parameters utilized for SVR:', svr_random_search.best_params_)
+```
+```text
+Selected Final Model: SVR
+Best parameters utilized for SVR: {'model__gamma': 0.001, 'model__epsilon': 0.1, 'model__C': 10}
+
+```
+```Python
+# Predict y-values using test dataset and convert back from log-transformed values.
+y_test_pred = tuned_svr_model.predict(X_final_test)
+y_test_conv = np.expm1(y_test_pred)
+y_final_act = np.expm1(y_final_test)
+
+print(f'Test R^2: {r2_score(y_final_act, y_test_conv): .4f}')
+print(f'Test MAE: ${mean_absolute_error(y_final_act, y_test_conv):.2f}')
+print(f'Test RMSE: ${root_mean_squared_error(y_final_act, y_test_conv):.2f}')
+```
+```text
+Test R^2:  0.7508
+Test MAE: $80181.05
+Test RMSE: $180316.01
+
+```
+```Python
+# Calculate residuals to plot a residual plot.
+residuals = y_final_act - y_test_conv
+
+# Plot residuals to see where the errors occur in prediction.
+plt.figure(figsize=(9,6))
+
+plt.scatter(y_test_conv, residuals, alpha=0.5)
+plt.axhline(y=0, color='red', linestyle='--', linewidth=2)
+
+plt.xlabel('Predicted House Price ($)')
+plt.ylabel('Residuals ($)')
+plt.title('Residual Plot - Final SVR Model')
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+plt.show()
+```
+![svr residual](images/svr_residual)
+
+```Python
+# Calculate residuals to plot a residual plot.
+residuals = y_test_conv - y_final_act
+
+# Plot residuals to see where the errors occur in prediction.
+plt.figure(figsize=(9,6))
+
+plt.scatter(y_final_act, residuals, alpha=0.5)
+plt.axhline(y=0, color='red', linestyle='--', linewidth=2)
+
+plt.xlabel('Actual House Price ($)')
+plt.ylabel('Residuals ($)')
+plt.title('Residual Plot - Final SVR Model')
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+plt.show()
+```
+![svr residual actual](images/svr_residual_actual)
+
+```Python
+mape = np.mean(np.abs((y_final_act - y_test_conv) / y_final_act)) * 100
+print(f'Test MAPE: {mape:.2f}%')
+wape = mean_absolute_error(y_final_act, y_test_conv) / np.mean(y_final_act) * 100
+print(f'Test WAPE: {wape:.2f}%')
+```
+```text
+Test MAPE: 16.73%
+Test WAPE: 15.98%
+```
+
+```Python
+over_1_5m = y_final_act > 1_500_000
+under_1_5m = y_final_act <= 1_500_000
+
+mape_over_1_5m = np.mean(
+    np.abs((y_final_act[over_1_5m] - y_test_conv[over_1_5m]) /
+           y_final_act[over_1_5m])
+) * 100
+
+print(f'Houses above $1.5M: {over_1_5m.sum()}')
+print(f'Test MAPE for houses above $1.5M: {mape_over_1_5m:.2f}%')
+
+mape_under_1_5m = np.mean(
+    np.abs((y_final_act[under_1_5m] - y_test_conv[under_1_5m]) /
+           y_final_act[under_1_5m])
+) * 100
+
+print(f'Houses below $1.5M: {under_1_5m.sum()}')
+print(f'Test MAPE for houses below $1.5M: {mape_under_1_5m:.2f}%')
+```
+```text
+Houses above $1.5M: 62
+Test MAPE for houses above $1.5M: 29.68%
+Houses below $1.5M: 2939
+Test MAPE for houses below $1.5M: 16.45%
+
+```
+```Python
+y_final_act.describe()
+```
+```text
+count    3.001000e+03
+mean     5.016714e+05
+std      3.612397e+05
+min      6.250000e+04
+25%      3.050000e+05
+50%      4.050000e+05
+75%      5.699000e+05
+max      4.250000e+06
+Name: latestPrice, dtype: float64
+```
+
+Our final model used a Support Vector Regressor to obtain the following scores on the test set: R-Squared of 0.7507, Mean Absolute Error of $80,180.88, and Root Mean Squared Error of $180,319.96.
+
+The mean price of a house in the test set is about $502,000. By dividing the MAE by this, we get the Weighted Absolute Percent Error (WAPE) of 15.98%. We can also calculate the Mean Absolute Percent Error (MAPE) by taking the mean of the error of each data point, resulting in 16.73%.
+
+The model is worse at predicting the prices of very expensive homes. This can be seen in the graph of the residuals, where the data gets substantially more spread out from the target line as the actual house price increases. Specifically, we can see that for prices greater than about $1.5 million, the model consistantly underestimates the price. This is because the price data is very right-skewed, with nearly 94% of the houses being under $1 million, while the remaining 6% range from 1 to 13 million. This made it more difficult for the model to learn how to predict more expensive houses, since there was a relatively small amount of data for a very large range of prices.
+
+To show this analytically, we can calculate the MAPE of our predictions for houses above $1.5m and below $1.5m, getting 29.68% and 16.45% respectively. This proves that the larger residuals for more expensive houses are not balanced out by the larger prices, and in fact, the percent error does increase.
+
+Using our permutation importance chart, we can see what features were most important for the model's predictions. There are two features of particular importance. The most important is LivingAreaSqFt, which matches our intuition, since the size of a house tends to be an important factor in its price. The second most important feature was obtained through feature extraction: dist_downtown. This was calculated using the latitude and longitude features as well as the coordinates of the austin downtown area. This was an interesting result as it demonstrates the large effect that the distance from a downtown metro area has on the price of a house.
