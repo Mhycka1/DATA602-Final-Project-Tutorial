@@ -1577,7 +1577,7 @@ plt.legend()
 plt.grid(alpha=0.2)
 plt.show()
 ```
-![svr gamma penalty](images/svr_gamma_val_curve)
+![svr gamma val curve](images/svr_gamma_val_curve)
 
 ```Python
 # Plot validation curves through various epsilon values on training data and cross-validation.
