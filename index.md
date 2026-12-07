@@ -1275,7 +1275,7 @@ axes[1].grid(True, linestyle='--', alpha=0.6)
 plt.tight_layout()
 plt.show()
 ```
-![Lot size and living area dist](images/)
+![Lot size and living area dist](images/area_lot_size_dist)
 
 From the graphs we see there are some outliers in the distribution that are far beyond what's normal. We then setup a filtered dataset that removes homes that are above the 99.9% quartile for livingAreaSqFt to analyze if this affects how the model can explain the variance of the target variable. The target variable is highly skewed right so we transform the target variable with a logarithmic transformation to use as another form of analysis between the models. We also do this transofrmation for lotSizeSqFt and livingAreaSqFt
 
@@ -2200,7 +2200,115 @@ To show this analytically, we can calculate the MAPE of our predictions for hous
 
 Using our permutation importance chart, we can see what features were most important for the model's predictions. There are two features of particular importance. The most important is LivingAreaSqFt, which matches our intuition, since the size of a house tends to be an important factor in its price. The second most important feature was obtained through feature extraction: dist_downtown. This was calculated using the latitude and longitude features as well as the coordinates of the austin downtown area. This was an interesting result as it demonstrates the large effect that the distance from a downtown metro area has on the price of a house.
 
-# Data Science Ethics
-There are some ethical considerations to be made regarding the dataset we used the first of which is it's age. There is the possibility of bias being introduced into our model through the dataset, which might ot represent the entire Austin housing market equally. The dataset only has listings up to January 2021 so it does not represent the current housing market as a whole, only up to the year 2021. January 2021 also represents a unique time period in which the Covid-19 pandemic was at it's peak and caused an unprecedented surge in home prices in America as a result of low interest rates. So the prices of the homes in this period and dataset may not accurately reflect their worth in the current day or in the past. Beyond this we must also take into consideration the fact that the data comes from scraped real estate listings, meaning the data doesn't necessarily reflect the actual prices the homes were sold for, only what they were marketed at. Of course we have done what we could to clean the dataset which included an correcting incorrectly labeled city but we have to ackowledge that cleaning dataset does not eliminate the potential sampling bias.
+# Visualization
 
-Next there are some ethical concerns regarding socioeconomic and geographic biases. Our analysis examines relationships using characteristics such as zipcode, number of primary schools and property tax rate. Variables like zipcode can indirectly reflect socioeconomic differences between neighborhoods. As an example housing prices can be associated with differences in access to amenities, school availability and historicl patterns of investment. A machine learning model could learn these existing socioeconomic patterns and unintentionally reinforce them. Our project is intended to identify statistical relationships as opposed to making judgments on the desirability or socioeconomic value of particular neighborhoods. However, we must ackowledge that predictive accuracy does not necessarily mean that a model produces equitable outcomes across geographic areas.
+![svr residual actual](images/svr_residual_actual)
+Figure 2: Scatterplot of all houses in the testing dataset. The X axis is the ground truth price of the
+house, and the Y axis is the residual (predicted price - actual price). Points closer to the red dashed
+line represent more accurate predictions
+
+![permutation importance](images/permutation_importance_svr)
+Figure 3: The permutation importance of different features for the final model. Shows the decrease
+in R2 score if that feature was randomly shuffled
+
+# Insights and Conclusions
+
+**Test Set Performance Summary for the Tuned SVR Model**
+
+| Metric | Value |
+|:---|---:|
+| Test R² | 0.7507 |
+| Mean Absolute Error (MAE) | $80,180.88 |
+| Root Mean Squared Error (RMSE) | $180,319.96 |
+| Weighted Absolute Percent Error (WAPE) | 15.98% |
+| Mean Absolute Percent Error (MAPE) | 16.73% |
+| MAPE (Homes < $1.5M) | 16.45% |
+| MAPE (Homes > $1.5M) | 29.68% |
+
+Our final model used a Support Vector Regressor to obtain the following scores on the test
+set: R-Squared of 0.7507, Mean Absolute Error of $80,180.88, and Root Mean Squared Error of
+$180,319.96. This means that model ultimately explains approximately 75.07% of the variation
+in housing prices, with an average absolute prediction error of approximately $80,181. The larger
+RMSE compared to MAE indicates that there is variance in the magnitude of errors throughout the
+predictions. Specifically, there exist outliers with very large errors in the results, pushing the RMSE
+up faster than the MAE.
+
+The mean price of a house in the test set is about $502,000. By dividing the MAE by this, we get
+the Weighted Absolute Percent Error (WAPE) of 15.98%. We can also calculate the Mean Absolute
+Percent Error (MAPE) by taking the mean of the absolute error of each data point, resulting in
+16.73%.
+
+The model is worse at predicting the prices of very expensive homes. This can be seen in the
+graph of the residuals (See Figure 2), where the data gets substantially more spread out from the
+target line as the actual house price increases. Specifically, we can see that for prices greater than
+about $1.5 million, the model consistently underestimates the price. This is because the price data
+is very right-skewed, with nearly 94% of the houses being under $1 million, while the remaining 6%
+range from 1 to 13 million. This made it more difficult for the model to learn how to predict more
+expensive houses, since there was a relatively small amount of data for a very large range of prices.
+To show this analytically, we can calculate the MAPE of our predictions for houses above $1.5m
+and below $1.5m, getting 29.68% and 16.45% respectively. This proves that the larger residuals for
+more expensive houses are not balanced out by the larger prices, and in fact, the percent error does
+increase.
+
+Using our permutation importance chart (See Figure 3), we can see what features were most
+important for the model’s predictions. This is measured by determining which features have the
+largest negative effect on the R^2 value when they are randomly shuffled to remove any alignment
+between that feature and the target. There are two features of particular importance. The most
+important is LivingAreaSqFt, which matches our intuition, since the size of a house tends to be
+an important factor in its price. The second most important feature was obtained through feature
+extraction: dist_downtown. This was calculated using the latitude and longitude features as well as
+the coordinates of the Austin downtown area. This was an interesting result, as it demonstrates the
+large effect that the distance from a downtown metro area has on the price of a house. The next
+three most important features were latitude, longitude, and zip code, respectively. Together with
+dist_downtown, we can see that 4 out of the top 5 features are directly related to the location of
+the house. If we include the 6th most important feature, LotSizeSqFt, we can see that all of the top
+6 most important features relate to either property size or location.
+
+In general, we can conclude that housing prices can be predicted with relative accuracy solely by
+their property characteristics. In particular, the size (living area and lot area) and location of the
+property (distance from downtown, latitude, longitude, and zip code) are by far the most crucial for
+the model’s predictions. Through our results, we found that mainstream residential properties can
+be predicted well, however there is a clear limitation for high-end expensive properties. Despite this
+limitation, our model manages to explain 75.07% of the variance in price, and predict a price on
+average 16.73% off of the real price.
+
+# Data Science Ethics
+There are several ethical considerations associated with the dataset used in this project, the first of
+which is the age of the dataset. The dataset was published in 2021 and contains historical information
+that may not accurately represent the Austin housing market today. This introduces the potential for
+temporal bias, as housing prices and factors influencing them have changed over time. Of particular
+note, the dataset contains data obtained during the COVID-19 pandemic, covering a unique period when there were historically low mortgage interest rates, changing housing preferences, and limited
+housing inventory, which contributed to significant increases in housing prices. Consequently, the
+relationships between property characteristics and housing prices identified may not be the same as
+today’s market. Therefore, the model should be interpreted as reflecting the housing prices at the
+time the dataset was gathered vice a reliable representation of current property values. To mitigate
+these limitations, future iterations of the project should incorporate more recent housing data ideally
+over multiple years of listings to capture changing market conditions.
+
+Another consideration is the source and nature of the data. The dataset was originally compiled
+by Eric Pierce using real estate listing information scraped from Zillow. As a result, the accuracy
+of the observations depends on the quality of the listing data. Additionally, it is important to
+distinguish between advertised listing prices and the actual prices the houses sold for. The dataset’s
+latestPrice variable is defined as the most recent recorded price, which should be considered during
+the evaluation of the model’s predictions. Although we performed data cleaning to address quality
+issues, including correcting incorrectly labeled city values, these steps cannot eliminate potential
+sampling bias, missing information, or limitations in the original data collection process. Where
+possible, future improvements should prioritize verified property transaction records rather than
+solely utilizing listing information. This would allow the model to better reflect actual market
+transactions and reduce the potential discrepancies between advertised and final sale prices.
+
+There are also ethical considerations regarding the socioeconomic and geographic bias. Our
+analysis examines relationships between housing prices and property characteristics, including ZIP
+code, number of nearby schools, and property tax rates. Variables such as ZIP code can indirectly
+represent socioeconomic differences between neighborhoods. For example, housing prices may be
+associated to access to amenities or school availability. A machine learning model may learn these
+existing socioeconomic patterns and unintentionally reinforce them through predictions. Although
+the model is intended to learn statistical relationships vice desirability or socioeconomic value of
+particular locations, we must acknowledge that predictive accuracy may not translate to equitable
+predictions across geographic or socioeconomic groups. Therefore, the model’s predictions should
+not be interpreted as an objective measure of a neighborhoods quality or as a sole basis for decisions
+that could affect housing access or property valuation. To mitigate these concerns, features that
+serve as proxies for socioeconomic conditions should be carefully evaluated to understand their
+influence on the model’s predictions. This would help review predictive performance to ensure it is
+not disproportionately driven by patterns associated with particular georgraphic or socioeconomic
+groups.
