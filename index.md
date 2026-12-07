@@ -2203,11 +2203,13 @@ Using our permutation importance chart, we can see what features were most impor
 # Visualization
 
 ![svr residual actual](images/svr_residual_actual)
+
 Figure 2: Scatterplot of all houses in the testing dataset. The X axis is the ground truth price of the
 house, and the Y axis is the residual (predicted price - actual price). Points closer to the red dashed
 line represent more accurate predictions
 
 ![permutation importance](images/permutation_importance)
+
 Figure 3: The permutation importance of different features for the final model. Shows the decrease
 in R2 score if that feature was randomly shuffled
 
