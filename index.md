@@ -1627,7 +1627,7 @@ plt.legend()
 plt.grid(alpha=0.2)
 plt.show()
 ```
-![svr epsilon val curve](images/svr_epsilon_val_curve)
+![svr epsilon val curve](images/svr_epsilon_val_curve.png)
 
 ```Python
 SVR_param_grid = {
