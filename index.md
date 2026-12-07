@@ -2207,7 +2207,7 @@ Figure 2: Scatterplot of all houses in the testing dataset. The X axis is the gr
 house, and the Y axis is the residual (predicted price - actual price). Points closer to the red dashed
 line represent more accurate predictions
 
-![permutation importance](images/permutation_importance_svr)
+![permutation importance](images/permutation_importance)
 Figure 3: The permutation importance of different features for the final model. Shows the decrease
 in R2 score if that feature was randomly shuffled
 
