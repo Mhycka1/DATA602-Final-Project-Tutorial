@@ -334,8 +334,9 @@ print(f"Number of significantly different pairs (p < 0.05): {len(sig_differences
 sig_df = pd.DataFrame(sig_differences, columns=['Zipcode 1', 'Zipcode 2', 'Adjusted p-value'])
 display(sig_df.sort_values('Adjusted p-value'))
 ```
-Total comparisons: 666.0
+Total comparisons: 666.0  
 Number of significantly different pairs (p < 0.05): 528  
+
 |   Zipcode 1 |   Zipcode 2 |   Adjusted p-value |
 |------------:|------------:|-------------------:|
 |       78704 |       78748 |       5.9272e-285  |
