@@ -9,7 +9,7 @@ Course Code and Name: DATA602 Principles of Data Science
 Fall 2026  
 Instructor Name: Dr. Fardina Alam  
 Group Project Name: Austin Housing Price Prediction  
-URL to Final Tutorial: https://mhycka1.github.io/DATA602-Final-Project-Tutorial/
+URL to Final Tutorial: https://mhycka1.github.io/DATA602-Final-Project-Tutorial/  
 Group Members: Jedidiah Daleiden, Elliot Fomin, Hajime Inoue, Michael McDonald  
 Date of Submission: December 8 2026  
 
