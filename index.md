@@ -15,13 +15,13 @@ Date of Submission: December 8 2026
 
 # Contribution
 
-Jedidiah:
+Jedidiah: Developed the initial project idea and took the lead in kicking off the exploratory data analysis (EDA). As part of the EDA, completed basic analysis and conducted the Wald Hypothesis Test. Contributed significantly to completing the machine learning modeling, translating the modeling approach and results into the written report, and initiating the project presentation.
 
-Elliot:
+Elliot: Conducted EDA and hypothesis testing on zip code price distribution. Did feature extraction for model training. Analyzed model results. Wrote the visualization section and conclusion section.
 
 Hajime:
 
-Michael:
+Michael: Created github tutorial and conducted Spearman rank hypothesis testing as part of EDA. Also responsible for writing the data ethics section of the report/tutorial
 
 # Introduction
 
