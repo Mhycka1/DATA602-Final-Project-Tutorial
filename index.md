@@ -19,7 +19,7 @@ Jedidiah: Developed the initial project idea and took the lead in kicking off th
 
 Elliot: Conducted EDA and hypothesis testing on zip code price distribution. Did feature extraction for model training. Analyzed model results. Wrote the visualization section and conclusion section.
 
-Hajime:
+Hajime: Conducted ANOVA hypothesis test on school-rating and mean housing price. Contributed to completing the project presentation, writing the introduction section, and formatting of the report.
 
 Michael: Created github tutorial and conducted Spearman rank hypothesis testing as part of EDA. Also responsible for writing the data ethics section of the report/tutorial
 
