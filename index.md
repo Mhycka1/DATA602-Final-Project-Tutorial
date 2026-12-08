@@ -223,6 +223,7 @@ housing_df.loc[housing_df['city'] == 'road', 'city'] = 'austin'
 housing_df.groupby('city').agg({'latestPrice': ['mean', 'median', 'std'], 'livingAreaSqFt': ['mean', 'median', 'std'],
                              'numOfBedrooms': ['mean', 'median', 'std'], 'numOfBathrooms': ['mean', 'median', 'std']}).sort_values(by=('latestPrice', 'mean'), ascending=False)
 ```
+
 | city             |   latestPrice_mean |   latestPrice_median |   latestPrice_std |   livingAreaSqFt_mean |   livingAreaSqFt_median |   livingAreaSqFt_std |   numOfBedrooms_mean |   numOfBedrooms_median |   numOfBedrooms_std |   numOfBathrooms_mean |   numOfBathrooms_median |   numOfBathrooms_std |
 |:-----------------|-------------------:|---------------------:|------------------:|----------------------:|------------------------:|---------------------:|---------------------:|-----------------------:|--------------------:|----------------------:|------------------------:|---------------------:|
 | west lake hills  |          1.425e+06 |            1.425e+06 |          459619   |               4437    |                  4437   |              236.174 |              5.5     |                    5.5 |            0.707107 |               4.5     |                    4.5  |             0.707107 |
