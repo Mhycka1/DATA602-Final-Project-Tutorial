@@ -1892,6 +1892,7 @@ importance_df = pd.DataFrame({
 
 display(importance_df)
 ```
+
 | Index | Feature | Importance | Std |
 |---:|---|---:|---:|
 | 17 | livingAreaSqFt | 0.475903 | 0.009611 |
